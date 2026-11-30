@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Binary Rain Trainer - เกมฝึกแปลงเลขฐาน 2</title>
+    <!-- โหลด Tailwind CSS สำหรับตกแต่ง UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลด Tone.js สำหรับสร้างเอฟเฟกต์เสียงสังเคราะห์โดยไม่ต้องใช้ไฟล์เสียงภายนอก -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- โหลด Three.js สำหรับสร้างฉากต่อสู้และตัวละคร 3 มิติ -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- โหลดฟอนต์ Prompt และ JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Prompt:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        html, body {
+            height: 100dvh;
+            width: 100vw;
+            margin: 0;
+            padding: 0;
+            font-family: 'Prompt', sans-serif;
+            background-color: #090d16;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* เอฟเฟกต์เรืองแสงสไตล์ Cyber Matrix */
+        .neon-text-green {
+            text-shadow: 0 0 8px rgba(16, 185, 129, 0.8), 0 0 16px rgba(16, 185, 129, 0.4);
+        }
+        .neon-text-red {
+            text-shadow: 0 0 8px rgba(239, 68, 68, 0.8), 0 0 16px rgba(239, 68, 68, 0.4);
+        }
+        .neon-box {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.15);
+        }
+        /* แอนิเมชันสั่นเมื่อตอบผิดหรือพลาด */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+        /* พื้นหลังตาราง Grid */
+        .bg-grid-pattern {
+            background-image: 
+                linear-gradient(to right, rgba(16, 185, 129, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(16, 185, 129, 0.05) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+        /* แอนิเมชันต่อสู้สไตล์โปเกมอน */
+        @keyframes monsterHit {
+            0%, 100% { transform: translateX(0) scale(1); filter: brightness(1); }
+            25% { transform: translateX(18px) rotate(6deg); filter: brightness(2.5) sepia(1) hue-rotate(-50deg) saturate(6); }
+            50% { transform: translateX(-14px) rotate(-5deg); filter: brightness(0.4); }
+            75% { transform: translateX(10px) rotate(3deg); filter: brightness(2); }
+        }
+        .animate-monster-hit {
+            animation: monsterHit 0.45s ease-in-out;
+        }
+        @keyframes playerHit {
+            0%, 100% { transform: translateX(0); filter: brightness(1); }
+            20%, 60% { transform: translateX(-14px); filter: brightness(2) sepia(1) hue-rotate(-50deg) saturate(5); }
+            40%, 80% { transform: translateX(14px); }
+        }
+        .animate-player-hit {
+            animation: playerHit 0.45s ease-in-out;
+        }
+        @keyframes attackLunge {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            45% { transform: translate(36px, -18px) scale(1.1); }
+        }
+        .animate-attack-lunge {
+            animation: attackLunge 0.35s ease-out;
+        }
+        @keyframes floatIdle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-7px); }
+        }
+        .animate-float-idle {
+            animation: floatIdle 2.4s ease-in-out infinite;
+        }
+        /* ปรับขนาดอัตโนมัติสำหรับ iPhone 17 แนวนอน และหน้าจอความสูงน้อย (Landscape Mobile/Tablet) */
+        @media (max-height: 460px) {
+            .compact-header { padding-top: 0.2rem !important; padding-bottom: 0.2rem !important; }
+            .compact-footer { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+            .compact-modal { padding: 0.5rem 0.75rem !important; max-width: 96vw !important; }
+            .compact-modal-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0.5rem !important; margin-bottom: 0.35rem !important; }
+            .compact-btn { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; font-size: 0.75rem !important; line-height: 1.1 !important; }
+            .compact-keypad { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; font-size: 1.1rem !important; }
+            .compact-input { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; font-size: 1.15rem !important; }
+            .hide-on-short { display: none !important; }
+        }
+        @media (min-height: 461px) and (max-height: 840px) and (max-width: 1180px) {
+            .tablet-compact-modal { padding: 0.85rem 1.1rem !important; }
+            .tablet-compact-btn { padding-top: 0.45rem !important; padding-bottom: 0.45rem !important; }
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-screen flex flex-col justify-between bg-grid-pattern relative overflow-hidden">
+
+    <!-- ส่วนหัวแสดงสถานะ คะแนน ชีวิต และปุ่มควบคุม -->
+    <header class="compact-header w-full shrink-0 bg-slate-900/90 backdrop-blur-md border-b border-emerald-500/30 px-2.5 sm:px-5 lg:px-8 py-1.5 sm:py-2.5 z-20 shadow-lg">
+        <div class="w-full flex items-center justify-between gap-1.5 sm:gap-2">
+            <!-- ชื่อเกม และป้ายบอกโหมดกับจำนวนบิตปัจจุบัน -->
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-emerald-400 font-mono-code text-base sm:text-xl font-bold shrink-0">
+                    01
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-2xl lg:text-3xl font-bold text-white leading-none truncate">Binary Rain <span class="text-emerald-400">Trainer</span></h1>
+                    <div id="activeModeIndicator" class="hidden flex flex-wrap items-center gap-1 mt-1">
+                        <span id="currentPlayStyleBadge" class="text-[10px] sm:text-xs lg:text-sm font-bold px-1.5 sm:px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/40">
+                            🛡️ Tutorial
+                        </span>
+                        <span id="currentModeBadge" class="text-[10px] sm:text-xs lg:text-sm font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            ฐาน 2 ➔ ฐาน 10
+                        </span>
+                        <span id="currentBitsBadge" class="text-[10px] sm:text-xs lg:text-sm font-mono-code font-bold px-1.5 sm:px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40">
+                            4 บิต
+                        </span>
+                    </div>
+                    <p id="defaultSubtitle" class="hide-on-short text-[11px] sm:text-sm text-slate-300 mt-0.5 truncate">แปลงเลขฐานก่อนตกถึงพื้น</p>
+                </div>
+            </div>
+
+            <!-- แผงแสดงคะแนนและหัวใจ -->
+            <div class="flex items-center gap-2 sm:gap-5 ml-auto shrink-0">
+                <!-- คะแนน -->
+                <div class="text-center">
+                    <div class="hide-on-short text-[10px] sm:text-xs uppercase tracking-wider text-slate-300 font-medium">คะแนน</div>
+                    <div id="scoreDisplay" class="text-lg sm:text-3xl font-mono-code font-extrabold text-emerald-400 neon-text-green leading-none">0</div>
+                </div>
+
+                <!-- คอมโบ -->
+                <div class="text-center">
+                    <div class="hide-on-short text-[10px] sm:text-xs uppercase tracking-wider text-slate-300 font-medium">คอมโบ</div>
+                    <div id="comboDisplay" class="text-base sm:text-2xl font-mono-code font-bold text-amber-400 leading-none">x1</div>
+                </div>
+
+                <!-- พลังชีวิต (Lives) -->
+                <div class="text-center hidden md:block">
+                    <div class="hide-on-short text-[10px] sm:text-xs uppercase tracking-wider text-slate-300 font-medium">พลังชีวิต</div>
+                    <div id="livesDisplay" class="text-base sm:text-xl tracking-tight leading-none">❤️❤️❤️❤️❤️</div>
+                </div>
+
+                <!-- ปุ่มเปิด/ปิดเสียง ปรับความเร็ว และหยุดเกม -->
+                <div class="flex items-center gap-1 sm:gap-2">
+                    <!-- ปุ่มปรับความไวระหว่างเล่นเกม -->
+                    <div id="speedControlGroup" class="hidden flex items-center bg-slate-800 border border-slate-700 rounded-xl p-0.5 sm:p-1">
+                        <button id="speedDownBtn" title="ลดความเร็ว" class="px-1.5 sm:px-2 py-0.5 hover:bg-slate-700 rounded-lg text-slate-300 hover:text-white font-bold text-sm sm:text-base transition">-</button>
+                        <span id="speedBadge" class="px-1 text-xs sm:text-sm font-mono-code font-bold text-emerald-400 min-w-[2.6rem] sm:min-w-[3rem] text-center">1.0x</span>
+                        <button id="speedUpBtn" title="เพิ่มความเร็ว" class="px-1.5 sm:px-2 py-0.5 hover:bg-slate-700 rounded-lg text-slate-300 hover:text-white font-bold text-sm sm:text-base transition">+</button>
+                    </div>
+
+                    <button id="soundToggleBtn" title="เปิด/ปิดเสียง" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-sm sm:text-lg transition">
+                        🔊
+                    </button>
+                    <button id="pauseBtn" title="หยุดชั่วคราว" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-sm sm:text-lg transition hidden">
+                        ⏸️
+                    </button>
+                    <button id="backToMenuBtn" title="กลับหน้าหลัก" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-500/50 text-slate-300 hover:text-rose-300 transition hidden text-xs sm:text-sm font-bold px-2 sm:px-3">
+                        🏠 <span class="hidden sm:inline">หน้าหลัก</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- พื้นที่เล่นเกมหลัก (Playfield ยืดหยุ่นอัตโนมัติให้พอดี 1 หน้าจอ) -->
+    <main id="gameArea" class="relative flex-1 min-h-0 w-full overflow-hidden">
+        
+        <!-- ฉากหลัง 3 มิติ (Three.js Canvas) + แถบสถานะ HP สไตล์โปเกมอน -->
+        <div id="battleBackdrop" class="pointer-events-none absolute inset-0 z-0 flex flex-col justify-between p-1.5 sm:p-4 lg:p-6 select-none overflow-hidden">
+            
+            <!-- พื้นที่แสดงโมเดล 3 มิติของโปรแกรมเมอร์และมอนสเตอร์ 10 ระดับ -->
+            <div id="threeBattleCanvas" class="absolute inset-0 w-full h-full"></div>
+
+            <!-- โค้ดเบื้องหลังจางๆ สไตล์หน้าจอโปรแกรมเมอร์ -->
+            <div class="hide-on-short relative z-10 opacity-20 font-mono-code text-xs sm:text-sm text-emerald-400/70 leading-relaxed overflow-hidden flex justify-between">
+                <pre class="hidden md:block">
+// SYSTEM_DEBUG_MODE: 3D_ENGINE_ACTIVE
+function decodeBinaryStream(bits) {
+    let acc = 0;
+    for (let i = 0; i &lt; bits.length; i++) {
+        acc = (acc &lt;&lt; 1) | parseInt(bits[i], 2);
+    }
+    return acc;
+}
+                </pre>
+                <pre class="hidden lg:block text-right">
+[KERNEL PANIC] 10-STAGE BOSS GAUNTLET!
+>>> RENDERING 3D COUNTER-ALGORITHM...
+01001000 01000101 01001100 01010000
+                </pre>
+            </div>
+
+            <!-- กล่องสถานะ HP ด้านล่างซ้าย-ขวา (ปรับขนาดอัตโนมัติตาม iPhone 17 / iPad Air 4 / จอใหญ่) -->
+            <div class="relative z-10 mt-auto mb-3 sm:mb-8 lg:mb-16 w-full flex items-end justify-between gap-2 px-1 sm:px-3 lg:px-6">
+                
+                <!-- ฝั่งซ้าย: กล่องสถานะโปรแกรมเมอร์ -->
+                <div id="programmerUnit" class="flex flex-col items-start transition-transform">
+                    <div class="bg-slate-900/90 border-2 border-emerald-500/70 rounded-xl px-2 sm:px-3.5 py-1 sm:py-2 shadow-xl backdrop-blur-md w-[125px] sm:w-[205px] lg:w-[260px]">
+                        <div class="flex justify-between items-center text-[11px] sm:text-sm lg:text-base font-bold text-white mb-0.5">
+                            <span class="truncate">👨‍💻 DEV_HERO</span>
+                            <span class="font-mono-code text-emerald-400">Lv.99</span>
+                        </div>
+                        <div class="w-full h-1.5 sm:h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="playerHpBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: 100%"></div>
+                        </div>
+                        <div id="playerHpText" class="text-[10px] sm:text-xs font-mono-code font-semibold text-slate-200 text-right mt-0.5">HP 5 / 5</div>
+                    </div>
+                </div>
+
+                <!-- ฝั่งขวา: กล่องสถานะมอนสเตอร์ 10 ระดับความน่ากลัว -->
+                <div id="monsterUnit" class="flex flex-col items-end transition-transform">
+                    <div class="bg-slate-900/90 border-2 border-rose-500/70 rounded-xl px-2 sm:px-3.5 py-1 sm:py-2 shadow-xl backdrop-blur-md w-[135px] sm:w-[225px] lg:w-[285px]">
+                        <div class="flex justify-between items-center text-[11px] sm:text-sm lg:text-base font-bold text-white mb-0.5">
+                            <span id="monsterName" class="text-rose-300 truncate">🟢 BIT_SLIME</span>
+                            <span id="monsterStageBadge" class="font-mono-code text-amber-400 ml-1 shrink-0">1/10</span>
+                        </div>
+                        <div id="monsterThreatLabel" class="hide-on-short text-[9px] sm:text-xs text-rose-300 font-semibold mb-0.5 truncate">
+                            ความน่ากลัว: 1/10
+                        </div>
+                        <div class="w-full h-1.5 sm:h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="monsterHpBar" class="h-full bg-gradient-to-r from-rose-500 to-amber-500 transition-all duration-300" style="width: 100%"></div>
+                        </div>
+                        <div id="monsterHpText" class="text-[10px] sm:text-xs font-mono-code font-semibold text-slate-200 text-right mt-0.5">HP 100 / 100</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- เส้นเลเซอร์เตือนภัยด้านล่าง (Danger Zone) -->
+        <div class="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-rose-500 to-transparent shadow-[0_0_15px_rgba(244,63,94,0.9)] z-10"></div>
+        <div class="hide-on-short absolute bottom-1 right-3 text-[10px] sm:text-xs font-mono-code font-semibold text-rose-400/90 uppercase tracking-widest z-10">
+            Danger Zone
+        </div>
+
+        <!-- คอนเทนเนอร์สำหรับใส่บล็อกเลขฐาน 2 ที่กำลังตกลงมา -->
+        <div id="fallingContainer" class="w-full h-full relative z-10"></div>
+
+        <!-- ข้อความแจ้งเตือนคะแนนลอย (Floating Feedback) -->
+        <div id="feedbackContainer" class="pointer-events-none absolute inset-0 z-20"></div>
+    </main>
+
+    <!-- ส่วนควบคุมด้านล่าง: ตารางช่วยคิด, ช่องกรอกคำตอบ และแป้นพิมพ์ตัวเลขในตัวสำหรับ iPhone 17 / iPad Air 4 -->
+    <footer class="compact-footer w-full shrink-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-2 sm:px-5 lg:px-8 py-1.5 sm:py-2.5 z-20">
+        <div class="w-full max-w-5xl mx-auto flex flex-col gap-1 sm:gap-1.5">
+            
+            <!-- แถบช่วยจำค่าประจำหลัก (ซ่อนอัตโนมัติในโหมดแนวนอนจอเตี้ยเพื่อประหยัดพื้นที่) -->
+            <div class="hide-on-short flex items-center justify-between bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-1 text-xs sm:text-sm">
+                <span class="text-slate-300 hidden md:inline font-semibold">ค่าประจำหลัก (ขวา → ซ้าย):</span>
+                <div class="flex items-center justify-around flex-1 md:flex-initial gap-1.5 sm:gap-4 font-mono-code text-emerald-400 font-extrabold text-sm sm:text-xl lg:text-2xl">
+                    <span title="2^7">128</span>
+                    <span title="2^6">64</span>
+                    <span title="2^5">32</span>
+                    <span title="2^4">16</span>
+                    <span title="2^3">8</span>
+                    <span title="2^2">4</span>
+                    <span title="2^1">2</span>
+                    <span title="2^0">1</span>
+                </div>
+                <button id="toggleHelperBtn" class="text-[11px] sm:text-sm text-slate-300 hover:text-white underline ml-2 font-medium shrink-0">ซ่อน</button>
+            </div>
+
+            <!-- ช่องกรอกคำตอบ (กดปุ่มตัวเลขบนจอได้ทันทีโดยไม่ต้องเด้งคีย์บอร์ดมือถือมาบังจอ) -->
+            <div id="inputWrapper" class="flex items-center gap-1.5 sm:gap-2">
+                <div class="relative flex-1">
+                    <input 
+                        type="text" 
+                        id="answerInput" 
+                        placeholder="กดปุ่มตัวเลขด้านล่าง..." 
+                        autocomplete="off"
+                        inputmode="none"
+                        disabled
+                        class="compact-input w-full bg-slate-950 border-2 border-emerald-500/50 focus:border-emerald-400 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2.5 text-lg sm:text-3xl font-mono-code font-bold text-white placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/20 transition disabled:opacity-50 uppercase"
+                    >
+                    <span id="inputBaseBadge" class="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-[10px] sm:text-sm font-mono-code font-bold text-slate-300 bg-slate-900 px-2 py-0.5 rounded-lg border border-slate-800">
+                        DEC (ฐาน 10)
+                    </span>
+                </div>
+                <button 
+                    id="submitBtn" 
+                    disabled
+                    class="compact-input px-3.5 sm:px-7 py-1.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-base sm:text-xl shadow-lg shadow-emerald-600/30 transition disabled:opacity-50 disabled:pointer-events-none shrink-0"
+                >
+                    ส่งคำตอบ
+                </button>
+            </div>
+
+            <!-- แป้นตัวเลขบนหน้าจอ (On-Screen Keypad 0-9 + A-F สำหรับโหมด Hex) -->
+            <div id="onScreenKeypad" class="flex flex-col gap-1 select-none">
+                <!-- แถวตัวอักษร A-F (แสดงอัตโนมัติเมื่อเล่นโหมดฐาน 16) -->
+                <div id="hexKeypadRow" class="hidden grid grid-cols-6 gap-1 sm:gap-1.5">
+                    <button type="button" data-key="A" class="keypad-btn compact-keypad py-1.5 sm:py-2 rounded-xl bg-purple-950/70 hover:bg-purple-900/90 active:scale-95 border border-purple-500/40 text-purple-200 font-mono-code font-extrabold text-base sm:text-xl transition">A</button>
+                    <button type="button" data-key="B" class="keypad-btn compact-keypad py-1.5 sm:py-2 rounded-xl bg-purple-950/70 hover:bg-purple-900/90 active:scale-95 border border-purple-500/40 text-purple-200 font-mono-code font-extrabold text-base sm:text-xl transition">B</button>
+                    <button type="button" data-key="C" class="keypad-btn compact-keypad py-1.5 sm:py-2 rounded-xl bg-purple-950/70 hover:bg-purple-900/90 active:scale-95 border border-purple-500/40 text-purple-200 font-mono-code font-extrabold text-base sm:text-xl transition">C</button>
+                    <button type="button" data-key="D" class="keypad-btn compact-keypad py-1.5 sm:py-2 rounded-xl bg-purple-950/70 hover:bg-purple-900/90 active:scale-95 border border-purple-500/40 text-purple-200 font-mono-code font-extrabold text-base sm:text-xl transition">D</button>
+                    <button type="button" data-key="E" class="keypad-btn compact-keypad py-1.5 sm:py-2 rounded-xl bg-purple-950/70 hover:bg-purple-900/90 active:scale-95 border border-purple-500/40 text-purple-200 font-mono-code font-extrabold text-base sm:text-xl transition">E</button>
+                    <button type="button" data-key="F" class="keypad-btn compact-keypad py-1.5 sm:py-2 rounded-xl bg-purple-950/70 hover:bg-purple-900/90 active:scale-95 border border-purple-500/40 text-purple-200 font-mono-code font-extrabold text-base sm:text-xl transition">F</button>
+                </div>
+                <!-- แถวตัวเลข 0 - 9 และปุ่มลบ (ในแนวนอนจัดเรียง 1 แถว 12 ปุ่มอัตโนมัติ) -->
+                <div class="grid grid-cols-6 landscape:grid-cols-12 md:grid-cols-12 gap-1 sm:gap-1.5">
+                    <button type="button" data-key="1" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">1</button>
+                    <button type="button" data-key="2" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">2</button>
+                    <button type="button" data-key="3" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">3</button>
+                    <button type="button" data-key="4" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">4</button>
+                    <button type="button" data-key="5" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">5</button>
+                    <button type="button" data-key="BACKSPACE" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 active:scale-95 border border-rose-500/40 text-rose-300 font-bold text-base sm:text-xl transition shadow landscape:order-last md:order-last">⌫</button>
+                    <button type="button" data-key="6" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">6</button>
+                    <button type="button" data-key="7" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">7</button>
+                    <button type="button" data-key="8" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">8</button>
+                    <button type="button" data-key="9" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">9</button>
+                    <button type="button" data-key="0" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-emerald-300 font-mono-code font-extrabold text-lg sm:text-2xl transition shadow">0</button>
+                    <button type="button" data-key="CLEAR" class="keypad-btn compact-keypad py-2 sm:py-2.5 rounded-xl bg-amber-950/70 hover:bg-amber-900/90 active:scale-95 border border-amber-500/40 text-amber-300 font-bold text-xs sm:text-base transition shadow">ล้าง</button>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- หน้าต่าง Modal เริ่มเกม / เลือกระดับความยาก / สรุปผลคะแนน (รองรับ iPhone 17 & iPad Air 4 ทั้งแนวตั้งและแนวนอน) -->
+    <div id="overlayModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50 overflow-hidden">
+        <div class="compact-modal tablet-compact-modal bg-slate-900 border border-emerald-500/40 rounded-2xl max-w-2xl w-full p-3.5 sm:p-6 shadow-2xl neon-box text-center flex flex-col justify-between max-h-[97dvh]">
+            
+            <!-- หัวข้อ Modal -->
+            <div id="modalHeader">
+                <div class="hide-on-short inline-flex items-center justify-center px-4 h-9 sm:h-12 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-400 font-mono-code text-xl sm:text-2xl font-bold tracking-wider mb-1">
+                    1010
+                </div>
+                <h2 id="modalTitle" class="text-xl sm:text-3xl font-bold text-white mb-0.5">ฝึกแปลงเลขฐาน 2</h2>
+                <p id="modalSubtitle" class="hide-on-short text-slate-300 text-xs sm:text-base mb-2.5 sm:mb-3.5">
+                    เลือกรูปแบบการเล่น โหมดแปลงเลขฐาน และจำนวนบิตด้านล่าง
+                </p>
+            </div>
+
+            <!-- กล่องแสดงผลคะแนนเมื่อจบเกม (ซ่อนไว้ตอนเริ่ม) -->
+            <div id="gameOverStats" class="hidden bg-slate-950/90 border border-slate-800 rounded-xl p-2 sm:p-3.5 mb-2 sm:mb-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="text-xs sm:text-sm text-slate-300">คะแนนรวม</div>
+                        <div id="finalScore" class="text-xl sm:text-3xl font-mono-code font-bold text-emerald-400">0</div>
+                    </div>
+                    <div>
+                        <div class="text-xs sm:text-sm text-slate-300">ตอบถูกทั้งหมด</div>
+                        <div id="finalSolved" class="text-xl sm:text-3xl font-mono-code font-bold text-sky-400">0 ข้อ</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- กลุ่มตัวเลือก (ในแนวนอนจอเตี้ยจะเรียงเป็น 3 คอลัมน์ซ้าย-ขวาอัตโนมัติ ไม่ล้นจอ) -->
+            <div class="compact-modal-grid flex flex-col">
+                <!-- ตัวเลือกรูปแบบการเล่น (Tutorial vs Hardcore) -->
+                <div class="text-left mb-2 sm:mb-3">
+                    <label class="block text-[11px] sm:text-sm font-bold uppercase tracking-wider text-slate-300 mb-1">1. กฎการเล่น:</label>
+                    <div class="grid grid-cols-2 gap-1.5 sm:gap-2.5" id="playStyleSelector">
+                        <button data-style="tutorial" class="style-btn compact-btn tablet-compact-btn active py-1.5 sm:py-2.5 px-2 sm:px-3 rounded-xl border-2 border-teal-400 bg-teal-500/20 text-white text-xs sm:text-base font-bold transition">
+                            🛡️ Tutorial<br><span class="text-[10px] sm:text-xs font-normal text-teal-200">ผิดไม่หักหัวใจ</span>
+                        </button>
+                        <button data-style="hardcore" class="style-btn compact-btn tablet-compact-btn py-1.5 sm:py-2.5 px-2 sm:px-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-xs sm:text-base font-bold transition">
+                            🔥 Hardcore<br><span class="text-[10px] sm:text-xs font-normal text-rose-300">ผิดหัก 1 หัวใจ</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ตัวเลือกโหมดการแปลงเลข -->
+                <div class="text-left mb-2 sm:mb-3">
+                    <label class="block text-[11px] sm:text-sm font-bold uppercase tracking-wider text-slate-300 mb-1">2. โหมดแปลงเลข:</label>
+                    <div class="grid grid-cols-2 gap-1.5 sm:gap-2.5" id="modeSelector">
+                        <button data-mode="bin2dec" class="mode-btn compact-btn tablet-compact-btn active py-1.5 sm:py-2.5 px-2 sm:px-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-white text-xs sm:text-base font-bold transition">
+                            ฐาน 2 ➔ 10<br><span class="text-[10px] sm:text-xs font-normal text-emerald-200">Binary ➔ Decimal</span>
+                        </button>
+                        <button data-mode="dec2bin" class="mode-btn compact-btn tablet-compact-btn py-1.5 sm:py-2.5 px-2 sm:px-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-xs sm:text-base font-bold transition">
+                            ฐาน 10 ➔ 2<br><span class="text-[10px] sm:text-xs font-normal text-slate-300">Decimal ➔ Binary</span>
+                        </button>
+                        <button data-mode="bin2oct" class="mode-btn compact-btn tablet-compact-btn py-1.5 sm:py-2.5 px-2 sm:px-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-xs sm:text-base font-bold transition">
+                            ฐาน 2 ➔ 8<br><span class="text-[10px] sm:text-xs font-normal text-slate-300">Binary ➔ Octal</span>
+                        </button>
+                        <button data-mode="bin2hex" class="mode-btn compact-btn tablet-compact-btn py-1.5 sm:py-2.5 px-2 sm:px-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-xs sm:text-base font-bold transition">
+                            ฐาน 2 ➔ 16<br><span class="text-[10px] sm:text-xs font-normal text-slate-300">Binary ➔ Hex</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ตัวเลือกระดับความยาก -->
+                <div class="text-left mb-2.5 sm:mb-4">
+                    <label class="block text-[11px] sm:text-sm font-bold uppercase tracking-wider text-slate-300 mb-1">3. จำนวนบิต:</label>
+                    <div class="grid grid-cols-3 gap-1.5 sm:gap-2.5" id="difficultySelector">
+                        <button data-diff="easy" class="diff-btn compact-btn tablet-compact-btn active py-1.5 sm:py-2.5 px-1.5 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-white text-xs sm:text-base font-bold transition">
+                            4 บิต<br><span class="text-[10px] sm:text-xs font-normal text-emerald-200">0 - 15</span>
+                        </button>
+                        <button data-diff="medium" class="diff-btn compact-btn tablet-compact-btn py-1.5 sm:py-2.5 px-1.5 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-xs sm:text-base font-bold transition">
+                            6 บิต<br><span class="text-[10px] sm:text-xs font-normal text-slate-300">0 - 63</span>
+                        </button>
+                        <button data-diff="hard" class="diff-btn compact-btn tablet-compact-btn py-1.5 sm:py-2.5 px-1.5 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-xs sm:text-base font-bold transition">
+                            8 บิต<br><span class="text-[10px] sm:text-xs font-normal text-slate-300">0 - 255</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ปุ่มเริ่มเกม -->
+            <button id="startGameBtn" class="compact-btn w-full py-2.5 sm:py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-lg sm:text-xl shadow-lg shadow-emerald-600/30 transition transform active:scale-95">
+                🚀 เริ่มฝึกเลย!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ระบบจัดการเสียงสังเคราะห์ด้วย Tone.js (ไม่ต้องใช้ไฟล์เสียงภายนอก)
+         */
+        class SoundEffects {
+            constructor() {
+                this.enabled = true;
+                this.synth = null;
+            }
+
+            init() {
+                if (!this.synth && typeof Tone !== 'undefined') {
+                    this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    this.synth.volume.value = -8;
+                }
+            }
+
+            playCorrect() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (Tone.context.state !== 'running') Tone.start();
+                    this.synth.triggerAttackRelease(["C5", "E5", "G5"], "16n");
+                } catch (e) { console.warn("Audio skipped:", e); }
+            }
+
+            playWrong() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (Tone.context.state !== 'running') Tone.start();
+                    this.synth.triggerAttackRelease(["A2", "Eb2"], "8n");
+                } catch (e) { console.warn("Audio skipped:", e); }
+            }
+
+            playMiss() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (Tone.context.state !== 'running') Tone.start();
+                    this.synth.triggerAttackRelease(["F2", "C2"], "4n");
+                } catch (e) { console.warn("Audio skipped:", e); }
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        /**
+         * การตั้งค่าระดับความยากของเกม
+         */
+        const DIFFICULTY_CONFIG = {
+            easy: {
+                bits: 4,          // สูงสุด 1111 (15)
+                baseSpeed: 42,    // พิกเซลต่อวินาที
+                spawnInterval: 3400, // มิลลิวินาที
+                maxItems: 3
+            },
+            medium: {
+                bits: 6,          // สูงสุด 111111 (63)
+                baseSpeed: 48,
+                spawnInterval: 3800,
+                maxItems: 3
+            },
+            hard: {
+                bits: 8,          // สูงสุด 11111111 (255)
+                baseSpeed: 52,
+                spawnInterval: 4200,
+                maxItems: 4
+            }
+        };
+
+        /**
+         * ตัวแปรสถานะหลักของเกม (Game State)
+         */
+        let gameState = {
+            isPlaying: false,
+            isPaused: false,
+            playStyle: 'tutorial', // 'tutorial' (ตอบผิดไม่หักหัวใจ) หรือ 'hardcore' (ตอบผิดหัก 1 หัวใจ)
+            mode: 'bin2dec', // 'bin2dec', 'dec2bin', 'bin2oct', 'bin2hex'
+            difficulty: 'easy',
+            speedScale: 1.0, // ตัวคูณความเร็วระหว่างเล่นเกม (0.4x - 2.4x)
+            score: 0,
+            solvedCount: 0,
+            combo: 1,
+            lives: 5,
+            maxLives: 5,
+            monsterHp: 100,
+            monsterMaxHp: 100,
+            monsterLevel: 1,
+            fallingItems: [], // เก็บ Object ของตัวเลขที่กำลังตก
+            lastFrameTime: 0,
+            spawnTimer: 0,
+            nextId: 1
+        };
+
+        // ข้อมูลมอนสเตอร์ 3 มิติทั้ง 10 ตัว เรียงลำดับความน่ากลัวจากน้อยไปมาก
+        const MONSTERS_3D_DATA = [
+            { level: 1, name: '🟢 BIT_SLIME', threat: 'ความน่ากลัว: 1/10 (ตัวจิ๋วไร้พิษภัย)', color: 0x10b981, eyeColor: 0xffffff, scale: 0.85, shape: 'slime', horns: 0 },
+            { level: 2, name: '🔵 PIXEL_BAT', threat: 'ความน่ากลัว: 2/10 (ค้างคาวรบกวนระบบ)', color: 0x3b82f6, eyeColor: 0xfef08a, scale: 0.95, shape: 'bat', horns: 2 },
+            { level: 3, name: '🟣 GLITCH_IMP', threat: 'ความน่ากลัว: 3/10 (ภูตบั๊กจอมป่วน)', color: 0x8b5cf6, eyeColor: 0xfde047, scale: 1.05, shape: 'imp', horns: 2 },
+            { level: 4, name: '🟡 CYBER_SPIDER', threat: 'ความน่ากลัว: 4/10 (แมงมุมเจาะพอร์ต)', color: 0xeab308, eyeColor: 0xef4444, scale: 1.12, shape: 'spider', horns: 4 },
+            { level: 5, name: '🟠 HEXA_GOLEM', threat: 'ความน่ากลัว: 5/10 (โกเลมหินฐานสิบหก)', color: 0xf97316, eyeColor: 0x38bdf8, scale: 1.22, shape: 'golem', horns: 2 },
+            { level: 6, name: '🔴 TROJAN_BEAST', threat: 'ความน่ากลัว: 6/10 (อสูรม้าโทรจัน)', color: 0xef4444, eyeColor: 0xfef08a, scale: 1.30, shape: 'beast', horns: 4 },
+            { level: 7, name: '👁️ KERNEL_CYCLOPS', threat: 'ความน่ากลัว: 7/10 (ยักษ์ตาเดียวผู้กลืนแรม)', color: 0xd946ef, eyeColor: 0xff0000, scale: 1.38, shape: 'cyclops', horns: 3 },
+            { level: 8, name: '💀 STACK_REAPER', threat: 'ความน่ากลัว: 8/10 (ยมทูตสแต็กโอเวอร์โฟลว์)', color: 0x475569, eyeColor: 0xf43f5e, scale: 1.46, shape: 'reaper', horns: 4 },
+            { level: 9, name: '🐉 ABYSS_HYDRA', threat: 'ความน่ากลัว: 9/10 (มังกรสามหัวแห่งความมืด)', color: 0x991b1b, eyeColor: 0xffedd5, scale: 1.55, shape: 'hydra', horns: 6 },
+            { level: 10, name: '👹 OMEGA_VOID_LORD', threat: 'ความน่ากลัว: 10/10 (จอมมารบั๊กทำลายล้าง)', color: 0x18181b, eyeColor: 0xff0033, scale: 1.70, shape: 'lord', horns: 8 }
+        ];
+
+        /**
+         * ระบบจัดการฉาก 3 มิติ (Three.js) สำหรับ Programmer และ Monster 10 ระดับ
+         */
+        class Battle3DScene {
+            constructor(containerId) {
+                this.container = document.getElementById(containerId);
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.programmerGroup = null;
+                this.leftArm = null;
+                this.rightArm = null;
+                this.screenLight = null;
+                this.monsterGroup = null;
+                this.monsterParts = [];
+                this.programmerLunge = 0;
+                this.programmerShake = 0;
+                this.monsterHitShake = 0;
+                this.clock = new THREE.Clock();
+                this.init();
+            }
+
+            init() {
+                if (!this.container || typeof THREE === 'undefined') return;
+
+                const width = this.container.clientWidth || window.innerWidth;
+                const height = this.container.clientHeight || window.innerHeight;
+
+                this.scene = new THREE.Scene();
+                this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+                this.camera.position.set(0, 2.2, 9.5);
+                this.camera.lookAt(0, 0.4, 0);
+
+                this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+                this.renderer.setSize(width, height);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.container.innerHTML = '';
+                this.container.appendChild(this.renderer.domElement);
+
+                // แสงสว่างในฉาก
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+                this.scene.add(ambientLight);
+
+                const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+                dirLight.position.set(4, 8, 6);
+                this.scene.add(dirLight);
+
+                // แสงสีเขียวจากหน้าจอคอมพิวเตอร์ของโปรแกรมเมอร์
+                this.screenLight = new THREE.PointLight(0x10b981, 1.8, 6);
+                this.screenLight.position.set(-4.2, 0.6, 1.2);
+                this.scene.add(this.screenLight);
+
+                // แสงสีแดงออร่าฝั่งมอนสเตอร์
+                this.monsterLight = new THREE.PointLight(0xf43f5e, 1.5, 7);
+                this.monsterLight.position.set(4.5, 1.2, 1.5);
+                this.scene.add(this.monsterLight);
+
+                // สร้างโมเดล 3D Programmer ฝั่งซ้าย และ Monster ฝั่งขวา
+                this.createProgrammer3D();
+                this.buildMonster3D(1);
+
+                window.addEventListener('resize', () => this.onResize());
+                this.animate();
+            }
+
+            onResize() {
+                if (!this.container || !this.renderer || !this.camera) return;
+                const width = this.container.clientWidth || window.innerWidth;
+                const height = this.container.clientHeight || window.innerHeight;
+                this.camera.aspect = width / height;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(width, height);
+            }
+
+            /**
+             * คำนวณระยะขอบซ้าย-ขวา 3D ตามสัดส่วนหน้าจอ (รองรับมือถือ แท็บเล็ต คอม และทีวีจอใหญ่)
+             */
+            getSideOffsetX() {
+                const aspect = this.camera ? this.camera.aspect : 1.6;
+                if (aspect < 0.85) return Math.max(1.5, aspect * 2.3); // มือถือแนวตั้ง
+                if (aspect < 1.35) return Math.max(2.4, aspect * 2.6); // แท็บเล็ต
+                return Math.max(3.6, Math.min(6.4, aspect * 2.95));     // คอมพิวเตอร์ / ทีวีจอกว้าง
+            }
+
+            /**
+             * สร้างตัวละคร 3D Programmer กำลังนั่งรัวคีย์บอร์ดหน้าคอมพิวเตอร์
+             */
+            createProgrammer3D() {
+                this.programmerGroup = new THREE.Group();
+                this.programmerGroup.position.set(-this.getSideOffsetX(), -1.35, 0);
+                this.programmerGroup.rotation.y = 0.48;
+
+                // โต๊ะทำงาน 3 มิติ
+                const deskMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+                const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.3), deskMat);
+                deskTop.position.set(0.3, 0.55, 0.3);
+                this.programmerGroup.add(deskTop);
+
+                // จอมอนิเตอร์เรืองแสง
+                const monitorFrame = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.15, 0.78, 0.1),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+                );
+                monitorFrame.position.set(0.65, 1.15, 0.45);
+                monitorFrame.rotation.y = -0.35;
+                this.programmerGroup.add(monitorFrame);
+
+                const screenMesh = new THREE.Mesh(
+                    new THREE.PlaneGeometry(1.02, 0.65),
+                    new THREE.MeshBasicMaterial({ color: 0x10b981 })
+                );
+                screenMesh.position.set(0.61, 1.15, 0.39);
+                screenMesh.rotation.y = Math.PI - 0.35;
+                this.programmerGroup.add(screenMesh);
+
+                // คีย์บอร์ด
+                const keyboard = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.75, 0.06, 0.32),
+                    new THREE.MeshStandardMaterial({ color: 0x64748b })
+                );
+                keyboard.position.set(0.35, 0.65, 0.15);
+                this.programmerGroup.add(keyboard);
+
+                // ลำตัวโปรแกรมเมอร์ (เสื้อฮู้ดสีน้ำเงิน)
+                const torso = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.36, 0.44, 0.95, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x2563eb })
+                );
+                torso.position.set(-0.25, 0.9, -0.25);
+                torso.rotation.x = 0.22; // โน้มตัวไปข้างหน้าอย่างเคร่งเครียด
+                this.programmerGroup.add(torso);
+
+                // ศีรษะ 3D
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.36, 20, 20),
+                    new THREE.MeshStandardMaterial({ color: 0xfde68a })
+                );
+                head.position.set(-0.18, 1.62, -0.1);
+                this.programmerGroup.add(head);
+
+                // ผมสไตล์โปรแกรมเมอร์
+                const hair = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.38, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+                );
+                hair.position.set(-0.19, 1.66, -0.12);
+                hair.rotation.x = -0.2;
+                this.programmerGroup.add(hair);
+
+                // แว่นตาเรืองแสงสะท้อนโค้ด
+                const glasses = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.46, 0.14, 0.12),
+                    new THREE.MeshBasicMaterial({ color: 0x34d399 })
+                );
+                glasses.position.set(-0.12, 1.62, 0.22);
+                this.programmerGroup.add(glasses);
+
+                // แขนซ้าย-ขวา (ขยับรัวคีย์บอร์ดตลอดเวลา)
+                const armGeo = new THREE.BoxGeometry(0.16, 0.16, 0.65);
+                const armMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6 });
+                this.leftArm = new THREE.Mesh(armGeo, armMat);
+                this.leftArm.position.set(-0.45, 0.95, 0.12);
+                this.programmerGroup.add(this.leftArm);
+
+                this.rightArm = new THREE.Mesh(armGeo, armMat);
+                this.rightArm.position.set(0.05, 0.95, 0.12);
+                this.programmerGroup.add(this.rightArm);
+
+                this.scene.add(this.programmerGroup);
+            }
+
+            /**
+             * สร้างโมเดลมอนสเตอร์ 3 มิติตามระดับความน่ากลัว (1 - 10)
+             */
+            buildMonster3D(level) {
+                if (this.monsterGroup) {
+                    this.scene.remove(this.monsterGroup);
+                }
+                this.monsterParts = [];
+
+                const index = Math.min(MONSTERS_3D_DATA.length - 1, Math.max(0, level - 1));
+                const data = MONSTERS_3D_DATA[index];
+
+                this.monsterGroup = new THREE.Group();
+                this.monsterGroup.position.set(this.getSideOffsetX(), -0.45, 0);
+                this.monsterGroup.rotation.y = -0.48;
+                this.monsterGroup.scale.setScalar(data.scale);
+
+                const bodyMat = new THREE.MeshStandardMaterial({
+                    color: data.color,
+                    roughness: 0.35,
+                    metalness: level >= 5 ? 0.5 : 0.15
+                });
+
+                // เลือกรูปทรงหลักของมอนสเตอร์ตามระดับความน่ากลัว
+                let coreGeo;
+                if (data.shape === 'slime') {
+                    coreGeo = new THREE.SphereGeometry(0.85, 20, 16);
+                } else if (data.shape === 'golem' || data.shape === 'spider') {
+                    coreGeo = new THREE.DodecahedronGeometry(0.9, 0);
+                } else if (data.shape === 'lord' || data.shape === 'hydra') {
+                    coreGeo = new THREE.IcosahedronGeometry(0.95, 1);
+                } else {
+                    coreGeo = new THREE.OctahedronGeometry(0.9, 1);
+                }
+
+                const coreMesh = new THREE.Mesh(coreGeo, bodyMat);
+                this.monsterGroup.add(coreMesh);
+                this.monsterParts.push(coreMesh);
+
+                // ดวงตาเรืองแสงสุดน่ากลัว (ยักษ์ตาเดียวสำหรับ Lv.7 และหลายตาสำหรับบอส)
+                const eyeMat = new THREE.MeshBasicMaterial({ color: data.eyeColor });
+                if (data.shape === 'cyclops') {
+                    const bigEye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), eyeMat);
+                    bigEye.position.set(0, 0.15, 0.78);
+                    this.monsterGroup.add(bigEye);
+                } else {
+                    const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), eyeMat);
+                    leftEye.position.set(-0.32, 0.2, 0.75);
+                    const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), eyeMat);
+                    rightEye.position.set(0.32, 0.2, 0.75);
+                    this.monsterGroup.add(leftEye, rightEye);
+
+                    // เพิ่มตาคู่ที่สองเมื่อความน่ากลัวระดับ 8 ขึ้นไป
+                    if (level >= 8) {
+                        const extraEye1 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), eyeMat);
+                        extraEye1.position.set(-0.48, 0.45, 0.62);
+                        const extraEye2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), eyeMat);
+                        extraEye2.position.set(0.48, 0.45, 0.62);
+                        this.monsterGroup.add(extraEye1, extraEye2);
+                    }
+                }
+
+                // เพิ่มเขาแหลมและหนามรอบตัวตามระดับความน่ากลัว (horns)
+                const hornMat = new THREE.MeshStandardMaterial({
+                    color: level >= 7 ? 0xf43f5e : 0xfbbf24,
+                    emissive: level >= 8 ? 0x991b1b : 0x000000
+                });
+                for (let i = 0; i < data.horns; i++) {
+                    const angle = (i / Math.max(1, data.horns)) * Math.PI * 2;
+                    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 8), hornMat);
+                    horn.position.set(Math.cos(angle) * 0.75, 0.75, Math.sin(angle) * 0.55);
+                    horn.rotation.z = -Math.cos(angle) * 0.45;
+                    horn.rotation.x = Math.sin(angle) * 0.45;
+                    this.monsterGroup.add(horn);
+                }
+
+                // วงแหวนออร่ามรณะสำหรับมอนสเตอร์ระดับสูง (Lv.5 - 10)
+                if (level >= 5) {
+                    const ringGeo = new THREE.TorusGeometry(1.3, 0.05, 8, 32);
+                    const ringMat = new THREE.MeshBasicMaterial({ color: level >= 9 ? 0xff0044 : 0xf59e0b });
+                    const auraRing = new THREE.Mesh(ringGeo, ringMat);
+                    auraRing.rotation.x = Math.PI / 2.3;
+                    this.monsterGroup.add(auraRing);
+                    this.monsterParts.push(auraRing);
+                }
+
+                this.monsterLight.color.setHex(data.color);
+                this.monsterLight.intensity = 1.2 + (level * 0.25);
+                this.scene.add(this.monsterGroup);
+            }
+
+            triggerAttack() {
+                this.programmerLunge = 1.0;
+                this.monsterHitShake = 1.0;
+            }
+
+            triggerPlayerHit() {
+                this.programmerShake = 1.0;
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                if (!this.renderer || !this.scene || !this.camera) return;
+
+                const t = this.clock.getElapsedTime();
+                const sideOffset = this.getSideOffsetX();
+
+                // แอนิเมชันโปรแกรมเมอร์รัวคีย์บอร์ดและพุ่งโจมตี
+                if (this.programmerGroup && this.leftArm && this.rightArm) {
+                    this.leftArm.rotation.x = Math.sin(t * 24) * 0.25;
+                    this.rightArm.rotation.x = Math.cos(t * 24) * 0.25;
+                    this.screenLight.intensity = 1.5 + Math.sin(t * 15) * 0.4;
+                    this.screenLight.position.x = -sideOffset + 0.5;
+
+                    let baseX = -sideOffset;
+                    let baseY = -1.35;
+                    if (this.programmerLunge > 0) {
+                        baseX += Math.sin(this.programmerLunge * Math.PI) * 1.6;
+                        baseY += Math.sin(this.programmerLunge * Math.PI) * 0.4;
+                        this.programmerLunge = Math.max(0, this.programmerLunge - 0.06);
+                    }
+                    if (this.programmerShake > 0) {
+                        baseX += Math.sin(t * 60) * 0.25 * this.programmerShake;
+                        this.programmerShake = Math.max(0, this.programmerShake - 0.05);
+                    }
+                    this.programmerGroup.position.set(baseX, baseY, 0);
+                }
+
+                // แอนิเมชันมอนสเตอร์ลอยขู่และสั่นเมื่อโดนดาเมจ
+                if (this.monsterGroup) {
+                    this.monsterLight.position.x = sideOffset - 0.3;
+                    let mX = sideOffset;
+                    let mY = -0.45 + Math.sin(t * 2.8) * 0.18;
+                    if (this.monsterHitShake > 0) {
+                        mX += Math.sin(t * 65) * 0.35 * this.monsterHitShake;
+                        this.monsterHitShake = Math.max(0, this.monsterHitShake - 0.05);
+                    }
+                    this.monsterGroup.position.set(mX, mY, 0);
+                    this.monsterGroup.rotation.y = -0.48 + Math.sin(t * 1.5) * 0.18;
+
+                    if (this.monsterParts[1]) {
+                        this.monsterParts[1].rotation.z = t * 1.8;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        const battle3D = new Battle3DScene('threeBattleCanvas');
+
+        // อ้างอิง DOM Elements
+        const fallingContainer = document.getElementById('fallingContainer');
+        const feedbackContainer = document.getElementById('feedbackContainer');
+        const answerInput = document.getElementById('answerInput');
+        const inputBaseBadge = document.getElementById('inputBaseBadge');
+        const submitBtn = document.getElementById('submitBtn');
+        const inputWrapper = document.getElementById('inputWrapper');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const comboDisplay = document.getElementById('comboDisplay');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const overlayModal = document.getElementById('overlayModal');
+        const startGameBtn = document.getElementById('startGameBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const backToMenuBtn = document.getElementById('backToMenuBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const toggleHelperBtn = document.getElementById('toggleHelperBtn');
+        const speedControlGroup = document.getElementById('speedControlGroup');
+        const speedDownBtn = document.getElementById('speedDownBtn');
+        const speedUpBtn = document.getElementById('speedUpBtn');
+        const speedBadge = document.getElementById('speedBadge');
+        const hexKeypadRow = document.getElementById('hexKeypadRow');
+
+        // อ้างอิง DOM ของป้ายบอกโหมดและตัวละครต่อสู้
+        const activeModeIndicator = document.getElementById('activeModeIndicator');
+        const defaultSubtitle = document.getElementById('defaultSubtitle');
+        const currentPlayStyleBadge = document.getElementById('currentPlayStyleBadge');
+        const currentModeBadge = document.getElementById('currentModeBadge');
+        const currentBitsBadge = document.getElementById('currentBitsBadge');
+        const programmerUnit = document.getElementById('programmerUnit');
+        const monsterUnit = document.getElementById('monsterUnit');
+        const monsterName = document.getElementById('monsterName');
+        const monsterStageBadge = document.getElementById('monsterStageBadge');
+        const monsterThreatLabel = document.getElementById('monsterThreatLabel');
+        const monsterHpBar = document.getElementById('monsterHpBar');
+        const monsterHpText = document.getElementById('monsterHpText');
+        const playerHpBar = document.getElementById('playerHpBar');
+        const playerHpText = document.getElementById('playerHpText');
+
+        /**
+         * เลือกรูปแบบการเล่น (Tutorial vs Hardcore)
+         */
+        document.querySelectorAll('.style-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.style-btn').forEach(b => {
+                    b.classList.remove('active', 'border-2', 'border-teal-400', 'bg-teal-500/20', 'border-rose-500', 'bg-rose-500/20', 'text-white');
+                    b.classList.add('border', 'border-slate-700', 'bg-slate-800/60', 'text-slate-300');
+                });
+                btn.classList.remove('border', 'border-slate-700', 'bg-slate-800/60', 'text-slate-300');
+                if (btn.dataset.style === 'hardcore') {
+                    btn.classList.add('active', 'border-2', 'border-rose-500', 'bg-rose-500/20', 'text-white');
+                } else {
+                    btn.classList.add('active', 'border-2', 'border-teal-400', 'bg-teal-500/20', 'text-white');
+                }
+                gameState.playStyle = btn.dataset.style;
+            });
+        });
+
+        /**
+         * เลือกโหมดการฝึก (ฐาน 2->10, 10->2, 2->8, 2->16)
+         */
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mode-btn').forEach(b => {
+                    b.classList.remove('active', 'border-2', 'border-emerald-500', 'bg-emerald-500/20', 'text-white');
+                    b.classList.add('border', 'border-slate-700', 'bg-slate-800/60', 'text-slate-300');
+                });
+                btn.classList.remove('border', 'border-slate-700', 'bg-slate-800/60', 'text-slate-300');
+                btn.classList.add('active', 'border-2', 'border-emerald-500', 'bg-emerald-500/20', 'text-white');
+                gameState.mode = btn.dataset.mode;
+            });
+        });
+
+        /**
+         * เลือกระดับความยากบนหน้า Modal
+         */
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.diff-btn').forEach(b => {
+                    b.classList.remove('active', 'border-2', 'border-emerald-500', 'bg-emerald-500/20', 'text-white');
+                    b.classList.add('border', 'border-slate-700', 'bg-slate-800/60', 'text-slate-300');
+                });
+                btn.classList.remove('border', 'border-slate-700', 'bg-slate-800/60', 'text-slate-300');
+                btn.classList.add('active', 'border-2', 'border-emerald-500', 'bg-emerald-500/20', 'text-white');
+                gameState.difficulty = btn.dataset.diff;
+            });
+        });
+
+        /**
+         * เริ่มต้นเกมใหม่
+         */
+        function startGame() {
+            const config = DIFFICULTY_CONFIG[gameState.difficulty];
+            // รีเซ็ตค่าสถานะเกมทั้งหมดให้พร้อมเริ่มใหม่
+            gameState.isPlaying = true;
+            gameState.isPaused = false;
+            gameState.score = 0;
+            gameState.solvedCount = 0;
+            gameState.combo = 1;
+            gameState.lives = gameState.maxLives;
+            gameState.monsterLevel = 1;
+            // อัปเดตป้ายบอกรูปแบบการเล่น โหมดการฝึก และจำนวนบิตที่แถบด้านบน
+            if (gameState.playStyle === 'hardcore') {
+                currentPlayStyleBadge.textContent = '🔥 Hardcore';
+                currentPlayStyleBadge.className = 'text-[10px] sm:text-xs lg:text-sm font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            } else {
+                currentPlayStyleBadge.textContent = '🛡️ Tutorial';
+                currentPlayStyleBadge.className = 'text-[10px] sm:text-xs lg:text-sm font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/40';
+            }
+
+            const modeLabels = {
+                bin2dec: 'ฐาน 2 ➔ 10',
+                dec2bin: 'ฐาน 10 ➔ 2',
+                bin2oct: 'ฐาน 2 ➔ 8',
+                bin2hex: 'ฐาน 2 ➔ 16'
+            };
+            const maxVal = Math.pow(2, config.bits) - 1;
+            currentModeBadge.textContent = modeLabels[gameState.mode];
+            currentBitsBadge.textContent = `${config.bits} บิต (0-${maxVal})`;
+            activeModeIndicator.classList.remove('hidden');
+            defaultSubtitle.classList.add('hidden');
+
+            // ปรับข้อความช่องกรอกคำตอบและป้ายกำกับตามโหมดที่เลือก
+            hexKeypadRow.classList.add('hidden');
+            if (gameState.mode === 'bin2dec') {
+                answerInput.placeholder = 'กดปุ่มตัวเลข 0-9 หรือพิมพ์คำตอบ...';
+                inputBaseBadge.textContent = 'DEC (ฐาน 10)';
+                inputBaseBadge.className = 'absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 text-xs sm:text-base font-mono-code font-bold text-emerald-400 bg-slate-900 px-2.5 sm:px-3 py-1 rounded-lg border border-emerald-500/30';
+            } else if (gameState.mode === 'dec2bin') {
+                answerInput.placeholder = 'กดปุ่ม 0 หรือ 1 ด้านล่าง...';
+                inputBaseBadge.textContent = 'BIN (ฐาน 2)';
+                inputBaseBadge.className = 'absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 text-xs sm:text-base font-mono-code font-bold text-sky-400 bg-slate-900 px-2.5 sm:px-3 py-1 rounded-lg border border-sky-500/30';
+            } else if (gameState.mode === 'bin2oct') {
+                answerInput.placeholder = 'กดปุ่มตัวเลข 0-7 ด้านล่าง...';
+                inputBaseBadge.textContent = 'OCT (ฐาน 8)';
+                inputBaseBadge.className = 'absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 text-xs sm:text-base font-mono-code font-bold text-amber-400 bg-slate-900 px-2.5 sm:px-3 py-1 rounded-lg border border-amber-500/30';
+            } else if (gameState.mode === 'bin2hex') {
+                answerInput.placeholder = 'กดปุ่ม 0-9 หรือ A-F ด้านล่าง...';
+                inputBaseBadge.textContent = 'HEX (ฐาน 16)';
+                inputBaseBadge.className = 'absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 text-xs sm:text-base font-mono-code font-bold text-purple-400 bg-slate-900 px-2.5 sm:px-3 py-1 rounded-lg border border-purple-500/30';
+                hexKeypadRow.classList.remove('hidden');
+            }
+
+            // เคลียร์หน้าจอ
+            fallingContainer.innerHTML = '';
+            feedbackContainer.innerHTML = '';
+            updateHUD();
+
+            // ซ่อน Modal และแสดงปุ่มควบคุมด้านบน
+            overlayModal.classList.add('hidden');
+            speedControlGroup.classList.remove('hidden');
+            pauseBtn.classList.remove('hidden');
+            backToMenuBtn.classList.remove('hidden');
+            pauseBtn.textContent = '⏸️';
+            answerInput.disabled = false;
+            submitBtn.disabled = false;
+            answerInput.value = '';
+            answerInput.focus();
+
+            // เริ่ม Loop การเคลื่อนที่
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * ย้อนกลับไปยังหน้าเมนูหลักเพื่อเลือกโหมดหรือระดับความยากใหม่
+         */
+        function returnToMenu() {
+            gameState.isPlaying = false;
+            gameState.isPaused = false;
+            gameState.fallingItems = [];
+            fallingContainer.innerHTML = '';
+            feedbackContainer.innerHTML = '';
+
+            answerInput.disabled = true;
+            answerInput.value = '';
+            submitBtn.disabled = true;
+            speedControlGroup.classList.add('hidden');
+            pauseBtn.classList.add('hidden');
+            backToMenuBtn.classList.add('hidden');
+            activeModeIndicator.classList.add('hidden');
+            defaultSubtitle.classList.remove('hidden');
+
+            document.getElementById('modalTitle').textContent = 'ฝึกแปลงเลขฐาน 2';
+            document.getElementById('modalSubtitle').textContent = 'เลือกโหมดการแปลงเลขฐานและจำนวนบิตที่ต้องการฝึกด้านล่าง';
+            document.getElementById('gameOverStats').classList.add('hidden');
+            startGameBtn.textContent = '🚀 เริ่มฝึกเลย!';
+
+            overlayModal.classList.remove('hidden');
+        }
+
+        /**
+         * สร้างตัวเลขโจทย์ใหม่และปล่อยลงมาจากด้านบน
+         */
+        function spawnFallingNumber() {
+            const config = DIFFICULTY_CONFIG[gameState.difficulty];
+            const maxVal = Math.pow(2, config.bits) - 1;
+            const decimal = Math.floor(Math.random() * (maxVal + 1));
+            const binaryStr = decimal.toString(2).padStart(config.bits, '0');
+            const octalStr = decimal.toString(8);
+            const hexStr = decimal.toString(16).toUpperCase();
+
+            let promptText = binaryStr;
+            if (gameState.mode === 'dec2bin') {
+                promptText = decimal.toString(10);
+            }
+
+            const itemEl = document.createElement('div');
+            const isShortLandscape = window.innerHeight <= 460;
+            itemEl.className = isShortLandscape
+                ? 'absolute px-3 py-1 rounded-xl bg-slate-900/95 border-2 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.35)] text-emerald-300 font-mono-code font-extrabold text-xl sm:text-2xl tracking-wider transition-colors duration-200 select-none'
+                : 'absolute px-3.5 sm:px-6 lg:px-7 py-1.5 sm:py-3 lg:py-4 rounded-xl sm:rounded-2xl bg-slate-900/95 border-2 border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.35)] text-emerald-300 font-mono-code font-extrabold text-2xl sm:text-4xl lg:text-6xl tracking-wider transition-colors duration-200 select-none';
+            itemEl.textContent = promptText;
+
+            fallingContainer.appendChild(itemEl);
+
+            const containerWidth = fallingContainer.clientWidth || window.innerWidth;
+            const itemWidth = itemEl.offsetWidth || 120;
+            // เว้นระยะขอบซ้าย-ขวาให้เหมาะสมทั้งมือถือแนวตั้ง แนวนอน iPad และจอคอม
+            const sideSafeMargin = containerWidth >= 768 ? Math.min(240, containerWidth * 0.22) : 16;
+            const minX = sideSafeMargin;
+            const maxX = Math.max(minX + 8, containerWidth - itemWidth - sideSafeMargin);
+            const startX = minX + Math.random() * (maxX - minX);
+
+            itemEl.style.left = `${startX}px`;
+            itemEl.style.top = `-56px`;
+
+            gameState.fallingItems.push({
+                id: gameState.nextId++,
+                decimal,
+                binary: binaryStr,
+                octal: octalStr,
+                hex: hexStr,
+                x: startX,
+                y: -56,
+                speed: config.baseSpeed * (0.9 + Math.random() * 0.25),
+                element: itemEl,
+                isDanger: false
+            });
+        }
+
+        /**
+         * จัดรูปแบบสมการเฉลยสำหรับแสดงผลลอย
+         */
+        function formatEquationText(item) {
+            if (gameState.mode === 'bin2dec') return `${item.binary} = ${item.decimal}`;
+            if (gameState.mode === 'dec2bin') return `${item.decimal} = ${item.binary}`;
+            if (gameState.mode === 'bin2oct') return `${item.binary} = ${item.octal}₈`;
+            if (gameState.mode === 'bin2hex') return `${item.binary} = ${item.hex}₁₆`;
+            return `${item.binary} = ${item.decimal}`;
+        }
+
+        /**
+         * ลูปหลักสำหรับอัปเดตตำแหน่งการตกของตัวเลขในแต่ละเฟรม
+         */
+        function gameLoop(timestamp) {
+            if (!gameState.isPlaying) return;
+
+            if (gameState.isPaused) {
+                gameState.lastFrameTime = timestamp;
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+
+            const deltaTime = Math.min(0.1, (timestamp - gameState.lastFrameTime) / 1000);
+            gameState.lastFrameTime = timestamp;
+
+            const config = DIFFICULTY_CONFIG[gameState.difficulty];
+            const playfieldHeight = fallingContainer.clientHeight || (window.innerHeight - 160);
+            const dangerLineY = playfieldHeight - (window.innerHeight <= 460 ? 38 : 56);
+
+            // ตัวจับเวลาปล่อยโจทย์ใหม่
+            gameState.spawnTimer += deltaTime * 1000 * gameState.speedScale;
+            if (gameState.spawnTimer >= config.spawnInterval && gameState.fallingItems.length < config.maxItems) {
+                spawnFallingNumber();
+                gameState.spawnTimer = 0;
+            }
+
+            // อัปเดตตำแหน่งของตัวเลขที่กำลังตก
+            for (let i = gameState.fallingItems.length - 1; i >= 0; i--) {
+                const item = gameState.fallingItems[i];
+                item.y += item.speed * gameState.speedScale * deltaTime;
+                item.element.style.top = `${item.y}px`;
+
+                // เปลี่ยนกรอบเป็นสีแดงเตือนเมื่อเข้าใกล้พื้น
+                if (!item.isDanger && item.y >= dangerLineY - 120) {
+                    item.isDanger = true;
+                    item.element.classList.remove('border-emerald-400', 'text-emerald-300', 'shadow-[0_0_20px_rgba(16,185,129,0.35)]');
+                    item.element.classList.add('border-rose-500', 'text-rose-300', 'shadow-[0_0_25px_rgba(244,63,94,0.65)]');
+                }
+
+                // ตรวจสอบว่าตกถึงเส้นสีแดงด้านล่างหรือยัง
+                if (item.y >= dangerLineY) {
+                    sfx.playMiss();
+                    gameState.score = Math.max(0, gameState.score - 5);
+                    gameState.combo = 1;
+                    gameState.lives -= 1;
+
+                    triggerPlayerDamage(`พลาด! (${formatEquationText(item)})`);
+                    showFloatingText(`-5 (${formatEquationText(item)})`, item.x, dangerLineY - 30, 'text-rose-400');
+
+                    item.element.remove();
+                    gameState.fallingItems.splice(i, 1);
+                    updateHUD();
+
+                    if (gameState.lives <= 0) {
+                        endGame();
+                        return;
+                    }
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * เอฟเฟกต์โจมตีมอนสเตอร์ 3 มิติเมื่อตอบถูก (เปลี่ยนตัวใหม่เรียงความน่ากลัว 1 - 10)
+         */
+        function triggerMonsterDamage(damage) {
+            // สั่งแอนิเมชัน 3 มิติพุ่งโจมตีและมอนสเตอร์กระเด็น
+            battle3D.triggerAttack();
+
+            // ตัวเลขดาเมจลอยเหนือมอนสเตอร์
+            const rect = monsterUnit.getBoundingClientRect();
+            const containerRect = fallingContainer.getBoundingClientRect();
+            showFloatingText(
+                `💥 -${damage} DMG!`,
+                Math.max(20, rect.left - containerRect.left + 20),
+                Math.max(40, rect.top - containerRect.top),
+                'text-amber-300'
+            );
+
+            // ลด HP มอนสเตอร์ หากหมดหลอดให้เปลี่ยนมอนสเตอร์ตัวใหม่ที่่น่ากลัวขึ้น
+            gameState.monsterHp -= damage;
+            if (gameState.monsterHp <= 0) {
+                gameState.monsterLevel += 1;
+                gameState.monsterMaxHp = 100 + (gameState.monsterLevel - 1) * 35;
+                gameState.monsterHp = gameState.monsterMaxHp;
+
+                // สร้างโมเดลมอนสเตอร์ 3D ตัวถัดไป
+                battle3D.buildMonster3D(gameState.monsterLevel);
+
+                const nextMonster = MONSTERS_3D_DATA[Math.min(MONSTERS_3D_DATA.length - 1, gameState.monsterLevel - 1)];
+                showFloatingText(
+                    `⚠️ ปรากฏตัว: ${nextMonster.name}!`,
+                    Math.max(20, rect.left - containerRect.left - 30),
+                    Math.max(20, rect.top - containerRect.top - 35),
+                    'text-rose-300'
+                );
+            }
+        }
+
+        /**
+         * เอฟเฟกต์โปรแกรมเมอร์ 3 มิติโดนดาเมจเมื่อตอบผิดหรือพลาด
+         */
+        function triggerPlayerDamage(label) {
+            battle3D.triggerPlayerHit();
+
+            const rect = programmerUnit.getBoundingClientRect();
+            const containerRect = fallingContainer.getBoundingClientRect();
+            showFloatingText(
+                `💢 ${label}`,
+                Math.max(20, rect.left - containerRect.left + 30),
+                Math.max(40, rect.top - containerRect.top),
+                'text-rose-400'
+            );
+        }
+
+        /**
+         * ตรวจสอบคำตอบที่ผู้ใช้กรอก (รองรับฐาน 10, 2, 8 และ 16)
+         */
+        function checkAnswer() {
+            if (!gameState.isPlaying || gameState.isPaused) return;
+
+            const rawVal = answerInput.value.trim();
+            if (rawVal === '') return;
+
+            answerInput.value = ''; // ล้างช่องพิมพ์ทันทีเพื่อให้พิมพ์ข้อต่อไปได้ต่อเนื่อง
+
+            let userDecimal = NaN;
+            if (gameState.mode === 'bin2dec') {
+                // เลขฐาน 10 (0-9)
+                if (/^\d+$/.test(rawVal)) {
+                    userDecimal = parseInt(rawVal, 10);
+                }
+            } else if (gameState.mode === 'dec2bin') {
+                // เลขฐาน 2 (0-1)
+                if (/^[01]+$/.test(rawVal)) {
+                    userDecimal = parseInt(rawVal, 2);
+                }
+            } else if (gameState.mode === 'bin2oct') {
+                // เลขฐาน 8 (0-7)
+                if (/^[0-7]+$/.test(rawVal)) {
+                    userDecimal = parseInt(rawVal, 8);
+                }
+            } else if (gameState.mode === 'bin2hex') {
+                // เลขฐาน 16 (0-9, a-f, A-F)
+                if (/^[0-9a-fA-F]+$/.test(rawVal)) {
+                    userDecimal = parseInt(rawVal, 16);
+                }
+            }
+
+            // ค้นหาบล็อกที่ตรงกับคำตอบ (หากมีเลขซ้ำกัน ให้ทำลายตัวที่อยู่ต่ำที่สุดก่อน)
+            let matchedIndex = -1;
+            let lowestY = -Infinity;
+
+            if (!isNaN(userDecimal)) {
+                gameState.fallingItems.forEach((item, idx) => {
+                    if (item.decimal === userDecimal && item.y > lowestY) {
+                        lowestY = item.y;
+                        matchedIndex = idx;
+                    }
+                });
+            }
+
+            if (matchedIndex !== -1) {
+                // ตอบถูกต้อง!
+                const matchedItem = gameState.fallingItems[matchedIndex];
+                sfx.playCorrect();
+
+                const pointsEarned = 10 * gameState.combo;
+                const damageDealt = 20 + (gameState.combo * 5);
+                gameState.score += pointsEarned;
+                gameState.solvedCount += 1;
+                gameState.combo = Math.min(5, gameState.combo + 1); // คอมโบสูงสุด x5
+
+                // โจมตีมอนสเตอร์บั๊ก!
+                triggerMonsterDamage(damageDealt);
+
+                const successText = `+${pointsEarned} (${formatEquationText(matchedItem)})`;
+
+                showFloatingText(
+                    successText,
+                    matchedItem.x,
+                    matchedItem.y,
+                    'text-emerald-400'
+                );
+
+                // เอฟเฟกต์ทำลายบล็อก
+                matchedItem.element.classList.add('scale-125', 'opacity-0', 'transition-all', 'duration-200');
+                setTimeout(() => matchedItem.element.remove(), 200);
+                gameState.fallingItems.splice(matchedIndex, 1);
+
+                updateHUD();
+            } else {
+                // ตอบผิด! เช็กกฎตามโหมด Tutorial หรือ Hardcore
+                sfx.playWrong();
+                gameState.combo = 1;
+
+                if (gameState.playStyle === 'hardcore') {
+                    gameState.lives -= 1;
+                    triggerPlayerDamage('ตอบผิด! -1 HP (Hardcore)');
+                } else {
+                    triggerPlayerDamage('ตอบผิด! (โหมดฝึกไม่เสีย HP)');
+                }
+
+                updateHUD();
+
+                inputWrapper.classList.remove('animate-shake');
+                void inputWrapper.offsetWidth;
+                inputWrapper.classList.add('animate-shake');
+
+                if (gameState.lives <= 0) {
+                    endGame();
+                    return;
+                }
+            }
+
+            answerInput.focus();
+        }
+
+        /**
+         * แสดงข้อความคะแนนลอยบนหน้าจอ
+         */
+        function showFloatingText(text, x, y, colorClass) {
+            const floatEl = document.createElement('div');
+            floatEl.className = `absolute font-mono-code font-extrabold text-base sm:text-2xl lg:text-3xl ${colorClass} drop-shadow-lg transition-all duration-700 ease-out whitespace-nowrap`;
+            floatEl.style.left = `${Math.max(8, Math.min(x, fallingContainer.clientWidth - 200))}px`;
+            floatEl.style.top = `${Math.max(16, y)}px`;
+            floatEl.textContent = text;
+
+            feedbackContainer.appendChild(floatEl);
+
+            requestAnimationFrame(() => {
+                floatEl.style.transform = 'translateY(-35px)';
+                floatEl.style.opacity = '0';
+            });
+
+            setTimeout(() => floatEl.remove(), 750);
+        }
+
+        /**
+         * อัปเดตการแสดงผลคะแนน คอมโบ และหัวใจ
+         */
+        function updateHUD() {
+            scoreDisplay.textContent = gameState.score;
+            comboDisplay.textContent = `x${gameState.combo}`;
+            
+            const hearts = '❤️'.repeat(Math.max(0, gameState.lives)) + '🖤'.repeat(Math.max(0, gameState.maxLives - gameState.lives));
+            livesDisplay.textContent = hearts;
+
+            // อัปเดตหลอดเลือดโปรแกรมเมอร์
+            const playerPct = Math.max(0, (gameState.lives / gameState.maxLives) * 100);
+            playerHpBar.style.width = `${playerPct}%`;
+            playerHpText.textContent = `HP ${Math.max(0, gameState.lives)} / ${gameState.maxLives}`;
+
+            // อัปเดตหลอดเลือดและข้อมูลมอนสเตอร์ 10 ระดับ
+            const mIndex = Math.min(MONSTERS_3D_DATA.length - 1, Math.max(0, gameState.monsterLevel - 1));
+            const mData = MONSTERS_3D_DATA[mIndex];
+            monsterName.textContent = mData.name;
+            monsterStageBadge.textContent = `ตัวที่ ${Math.min(10, gameState.monsterLevel)}/10`;
+            monsterThreatLabel.textContent = mData.threat;
+            const monsterPct = Math.max(0, (gameState.monsterHp / gameState.monsterMaxHp) * 100);
+            monsterHpBar.style.width = `${monsterPct}%`;
+            monsterHpText.textContent = `HP ${Math.max(0, gameState.monsterHp)} / ${gameState.monsterMaxHp}`;
+        }
+
+        /**
+         * จบเกมและแสดงหน้าต่างสรุปผล
+         */
+        function endGame() {
+            gameState.isPlaying = false;
+            answerInput.disabled = true;
+            submitBtn.disabled = true;
+            speedControlGroup.classList.add('hidden');
+            pauseBtn.classList.add('hidden');
+            backToMenuBtn.classList.add('hidden');
+            activeModeIndicator.classList.add('hidden');
+            defaultSubtitle.classList.remove('hidden');
+
+            document.getElementById('modalTitle').textContent = 'จบการฝึกซ้อม!';
+            document.getElementById('modalSubtitle').textContent = 'พลังชีวิตหมดลงแล้ว สามารถเปลี่ยนโหมดหรือเลือกระดับความยากใหม่ได้ด้านล่าง';
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('finalSolved').textContent = `${gameState.solvedCount} ข้อ`;
+            document.getElementById('gameOverStats').classList.remove('hidden');
+            startGameBtn.textContent = '🔄 เล่นอีกครั้ง';
+
+            overlayModal.classList.remove('hidden');
+        }
+
+        // Event Listeners
+        startGameBtn.addEventListener('click', startGame);
+        backToMenuBtn.addEventListener('click', returnToMenu);
+        submitBtn.addEventListener('click', checkAnswer);
+
+        // ระบบกดปุ่มตัวเลข 0-9 / A-F บนหน้าจอ (On-Screen Keypad)
+        document.querySelectorAll('.keypad-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (!gameState.isPlaying || gameState.isPaused) return;
+                const key = btn.dataset.key;
+                if (key === 'BACKSPACE') {
+                    answerInput.value = answerInput.value.slice(0, -1);
+                } else if (key === 'CLEAR') {
+                    answerInput.value = '';
+                } else {
+                    answerInput.value += key;
+                }
+            });
+        });
+
+        answerInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                checkAnswer();
+            }
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            if (!gameState.isPlaying) return;
+            gameState.isPaused = !gameState.isPaused;
+            pauseBtn.textContent = gameState.isPaused ? '▶️' : '⏸️';
+            answerInput.disabled = gameState.isPaused;
+            if (!gameState.isPaused) answerInput.focus();
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            soundToggleBtn.textContent = sfx.enabled ? '🔊' : '🔇';
+        });
+
+        // ปุ่มลดความเร็ว (-)
+        speedDownBtn.addEventListener('click', () => {
+            gameState.speedScale = Math.max(0.4, Math.round((gameState.speedScale - 0.2) * 10) / 10);
+            speedBadge.textContent = `${gameState.speedScale.toFixed(1)}x`;
+            if (gameState.isPlaying && !gameState.isPaused) answerInput.focus();
+        });
+
+        // ปุ่มเพิ่มความเร็ว (+)
+        speedUpBtn.addEventListener('click', () => {
+            gameState.speedScale = Math.min(2.4, Math.round((gameState.speedScale + 0.2) * 10) / 10);
+            speedBadge.textContent = `${gameState.speedScale.toFixed(1)}x`;
+            if (gameState.isPlaying && !gameState.isPaused) answerInput.focus();
+        });
+
+        toggleHelperBtn.addEventListener('click', (e) => {
+            const helperRow = e.target.previousElementSibling;
+            if (helperRow.classList.contains('opacity-0')) {
+                helperRow.classList.remove('opacity-0');
+                e.target.textContent = 'ซ่อน';
+            } else {
+                helperRow.classList.add('opacity-0');
+                e.target.textContent = 'แสดงตัวช่วย';
+            }
+        });
+    </script>
+</body>
+</html>
